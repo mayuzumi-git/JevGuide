@@ -88,6 +88,10 @@ object VisionReader {
             return
         }
         val (base, key, model) = endpointOf(cfg)
+        if (cfg.visionApiKey.isBlank() && Vertex.accepts(cfg.chatBaseUrl) != Vertex.accepts(base)) {
+            done(null, "Google 与其他识图服务不能共用密钥，请单独填写识图密钥")
+            return
+        }
         if (key.isBlank()) {
             done(null, "还没配聊天模型密钥（视觉读屏要用它读图）")
             return

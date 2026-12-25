@@ -12,13 +12,13 @@
 object Privacy {
 
     /** 须知版本：**改了披露内容就 +1** */
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** 隐私政策地址（GitHub Pages，静态 HTML） */
-    const val URL = "https://nisaka520.github.io/JevGuide/privacy.html"
+    const val URL = "https://github.com/mayuzumi-git/JevGuide/blob/main/PRIVACY.md"
 
     /** 开源仓库（MIT）——「关于」里的入口、报 issue、看更新日志都从这里走 */
-    const val REPO = "https://github.com/Nisaka520/JevGuide"
+    const val REPO = "https://github.com/mayuzumi-git/JevGuide"
 
     /**
      * 首启须知正文。
@@ -30,8 +30,8 @@ object Privacy {
         append("用来判断关系进展（攻略度）并生成回复候选。请先确认这几件事：\n\n")
         append("1. 怎么读：无障碍服务读当前聊天窗口里已显示的文字；")
         append("微信屏蔽无障碍树时会截屏（仅当前台就是微信，且你选了视觉读屏）交给模型识别，截图不落盘。\n")
-        append("2. 内容会离开这台手机：聊天内容、联系人关系与长期记忆会发给你自己配置的两个接口 —— ")
-        append("Jev（判读/攻略度）和你自己的聊天模型（出文案）。密钥与接口费用都由你自己承担。\n")
+        append("2. 内容会离开这台手机：聊天内容、联系人关系与长期记忆会发给你选择的判读服务和聊天模型。")
+        append("判读可选 Jev 或 Gemini。使用 Vertex AI 时，对应的文本或截图会发给 Google。密钥与接口费用都由你自己承担。\n")
         append("3. 其中包含「对方」说的话：请自行确认你有权这样处理；")
         append("请勿用于骚扰、跟踪或任何违法用途。\n")
         append("4. 不修改微信、不自动发送任何消息；结果是模型判断，不是测量，仅供参考。\n")

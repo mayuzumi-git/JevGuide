@@ -75,7 +75,7 @@ object KeyVault {
     fun migrate(ctx: Context): Int {
         val sp = ctx.applicationContext.getSharedPreferences("jevguide", Context.MODE_PRIVATE)
         var n = 0
-        for (k in listOf("api_key", "chat_api_key", "vision_api_key")) {
+        for (k in listOf("api_key", "chat_api_key", "vision_api_key", "vertex_api_key")) {
             val v = sp.getString(k, "").orEmpty()
             if (v.isNotEmpty() && !isEncrypted(v)) {
                 val enc = encrypt(v)

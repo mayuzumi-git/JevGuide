@@ -105,9 +105,12 @@ class Config(ctx: Context) {
         get() = sp.getString("chat_base_url", DEFAULT_CHAT_BASE).orEmpty().ifEmpty { DEFAULT_CHAT_BASE }
         set(v) = sp.edit().putString("chat_base_url", v.trim()).apply()
 
+    private val chatKeySlot: String
+        get() = if (Vertex.accepts(chatBaseUrl)) "vertex_api_key" else "chat_api_key"
+
     var chatApiKey: String
-        get() = KeyVault.decrypt(sp.getString("chat_api_key", "").orEmpty())
-        set(v) = sp.edit().putString("chat_api_key", KeyVault.encrypt(v.trim())).apply()
+        get() = KeyVault.decrypt(sp.getString(chatKeySlot, "").orEmpty())
+        set(v) = sp.edit().putString(chatKeySlot, KeyVault.encrypt(v.trim())).apply()
 
     var chatModel: String
         get() = sp.getString("chat_model", DEFAULT_CHAT_MODEL).orEmpty().ifEmpty { DEFAULT_CHAT_MODEL }
@@ -266,8 +269,7 @@ class Config(ctx: Context) {
      * 视觉端点也留空，让它跟聊天模型共用同一套（同一家通常同一把密钥）。
      */
     fun applyProvider(p: Provider) {
-        // Never carry a credential from Google to another preset or vice versa.
-        if ((providerId == "vertex") != (p.id == "vertex")) chatApiKey = ""
+        if (providerId == "vertex" && p.id == Providers.CUSTOM.id) chatBaseUrl = DEFAULT_CHAT_BASE
         providerId = p.id
         if (p.baseUrl.isNotBlank()) chatBaseUrl = p.baseUrl
         if (p.chatModel.isNotBlank()) chatModel = p.chatModel

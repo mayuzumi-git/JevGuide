@@ -425,7 +425,7 @@ class SettingsActivity : AppCompatActivity() {
         // ⚠ AutoCompleteTextView 虽然没有 Spinner 的「补发回调」问题，但这里仍保留
         // 「和已存的一致就什么都不做」的幂等判断：程序化 setText 的路径也该挡住。
         dropdown("模型厂商", Providers.labels(), Providers.indexOf(cfg.providerId)) { idx ->
-            val p = Providers.ALL.getOrElse(idx) { Providers.CUSTOM }
+            val p = Providers.PICKABLE.getOrElse(idx) { Providers.CUSTOM }
             if (!Providers.isSameAs(cfg.providerId, idx)) {
                 cfg.applyProvider(p)
                 toast("已套用 ${p.name}：地址 + 模型都填好了，记得粘这一家的密钥")
@@ -518,8 +518,8 @@ class SettingsActivity : AppCompatActivity() {
             null
         }
         if (vertex) {
-            val levels = listOf("", "MINIMAL", "LOW", "MEDIUM", "HIGH")
-            dropdown("思考强度（仅适用于支持的模型）", listOf("模型默认", "极低", "低", "中", "高"),
+            val levels = listOf("", "LOW", "MEDIUM", "HIGH")
+            dropdown("思考强度（仅适用于支持的模型）", listOf("模型默认", "低", "中", "高"),
                 levels.indexOf(cfg.thinking).coerceAtLeast(0)) { cfg.thinking = levels[it] }
             sub("API Key 和模型 ID · 模型只填 gemini-…，无需 google/ 前缀。")
         }
@@ -656,7 +656,7 @@ class SettingsActivity : AppCompatActivity() {
             toast("已保存（模型：" + VisionReader.endpointOf(cfg).third + "）")
             refreshDynamic()
         }
-        button("测试视觉读屏（3 秒后截当前屏幕）") {
+        button("测试视觉读屏（3 秒后截微信）") {
             if (WatchService.instance == null) {
                 toast("无障碍服务没在运行")
                 return@button
@@ -665,12 +665,16 @@ class SettingsActivity : AppCompatActivity() {
                 toast("系统低于 Android 11，用不了无障碍截图")
                 return@button
             }
-            // 截的是**当前屏幕**（不限于微信），所以留 3 秒让用户切到要测的界面。
+            // 只截微信，所以留 3 秒让用户切到要测的界面。
             // 原来立刻截 —— 截到的必然是设置页自己：既测不出东西，还把设置页发给了模型。
-            toast("3 秒后截当前屏幕，现在切到要测的界面…", true)
+            toast("3 秒后截微信，请切到测试聊天页…", true)
             // 挂在 page 上而不是输出块上：这 3 秒里页面若被重建（清空设置），写的是新输出块
             page.postDelayed({
                 val svc = WatchService.instance ?: return@postDelayed
+                if (!VisionReader.foregroundIsWeChat(svc)) {
+                    toast("未检测到微信前台，已取消截图")
+                    return@postDelayed
+                }
                 VisionReader.capture(svc, cfg) { d, err ->
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread

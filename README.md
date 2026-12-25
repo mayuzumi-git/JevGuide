@@ -4,7 +4,7 @@
 
 ## 此分支的 Vertex AI 配置（2.1.0-vertex）
 
-进入「模型密钥」，将「判读服务」设为 Gemini，再在「模型厂商」选择 Google Vertex AI。旧版升级后默认仍为 Jev。切换 Google 与其他厂商时请重新填写对应密钥。
+进入「模型密钥」，将「判读服务」设为 Gemini，再在「模型厂商」选择 Google Vertex AI。旧版升级后默认仍为 Jev。Google 和其他聊天厂商的密钥分开保存。
 
 1. Express 密钥请留空项目 ID。标准项目密钥请填写项目 ID 和模型支持的地区，默认 global。
 2. 粘贴 Google Cloud API Key，模型 ID 按控制台填写，省略 google/。思考强度默认交给模型决定。保存聊天模型配置。
