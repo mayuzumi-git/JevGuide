@@ -239,9 +239,9 @@ class MainActivity : AppCompatActivity() {
             }
         ),
         CheckSpec(
-            "Jev 密钥",
-            { cfg -> if (cfg.hasKey()) "已配置（${cfg.apiKey.length} 字符）" else "还没填" },
-            { cfg -> if (cfg.hasKey()) 2 else 0 }
+            "判读服务",
+            { cfg -> if (cfg.judgeReady()) (if (cfg.geminiJudge) "Gemini" else "Jev") else "还没填" },
+            { cfg -> if (cfg.judgeReady()) 2 else 0 }
         ),
         CheckSpec(
             "聊天模型",
@@ -274,7 +274,7 @@ class MainActivity : AppCompatActivity() {
             Entry("02", "常驻悬浮条", "开关、位置与显示内容；点启动后它会当场出现在屏幕上", "overlay", Design.Section.OVERLAY),
         ),
         "判读口径" to listOf(
-            Entry("03", "模型密钥", "填 Jev 密钥（必填）与聊天模型（生成 3 条候选文案用）", "key", Design.Section.KEY),
+            Entry("03", "模型密钥", "选择 Jev 或 Gemini 判读，配置聊天与识图模型", "key", Design.Section.KEY),
             Entry("04", "关系设置", "每个联系人是什么关系（普通朋友／同事／对象…），判读照这个口径来", "relation", Design.Section.RELATION),
             Entry("05", "记忆管理", "看看记了谁、记了什么；也能一键清空。记忆只存本机", "memory", Design.Section.MEMORY),
         ),
@@ -305,14 +305,14 @@ class MainActivity : AppCompatActivity() {
         val night = isNight()
         val running = WatchService.instance != null
         val color = when {
-            running && cfg.hasKey() && cfg.hasChatKey() -> Design.scoreGood(night)
+            running && cfg.judgeReady() && cfg.hasChatKey() -> Design.scoreGood(night)
             running -> Design.scoreMid(night)
             else -> Design.scoreNeutral(night)
         }
         verdictLed.setColor(color)
         verdictWord.setTextColor(color)
         verdictWord.text = when {
-            running && cfg.hasKey() && cfg.hasChatKey() -> "已就绪"
+            running && cfg.judgeReady() && cfg.hasChatKey() -> "已就绪"
             running -> "缺配置"
             else -> "未启动"
         }
@@ -368,7 +368,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         toast(svc.restartSelf())
-        if (!Config(this).hasKey()) toast("还没配 Jev 密钥，去「模型密钥」填一下")
+        if (!Config(this).judgeReady()) toast("还没配判读服务，去「模型密钥」填一下")
     }
 
     /**

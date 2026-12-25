@@ -39,13 +39,14 @@ object ChatHttp {
         user: String,
         timeoutMs: Int = 30000,
         maxTokens: Int = 900,
-        temperature: Double = 0.8
+        temperature: Double = 0.8,
+        thinking: String = ""
     ): ChatResult {
         val messages = listOf(
             linkedMapOf<String, Any?>("role" to "system", "content" to system),
             linkedMapOf<String, Any?>("role" to "user", "content" to user)
         )
-        return completeMessages(baseUrl, apiKey, model, messages, timeoutMs, maxTokens, temperature)
+        return completeMessages(baseUrl, apiKey, model, messages, timeoutMs, maxTokens, temperature, thinking)
     }
 
     /**
@@ -61,12 +62,18 @@ object ChatHttp {
         messages: List<Map<String, Any?>>,
         timeoutMs: Int = 30000,
         maxTokens: Int = 900,
-        temperature: Double = 0.8
+        temperature: Double = 0.8,
+        thinking: String = ""
     ): ChatResult {
         // 先把"根本发不出去"的配置拦下来：这三条错误比任何 HTTP 报错都好懂
         if (baseUrl.isBlank()) return ChatResult.Err("base_url 没填")
         if (apiKey.isBlank()) return ChatResult.Err("API Key 没填")
         if (model.isBlank()) return ChatResult.Err("模型名没填")
+        if (Vertex.accepts(baseUrl)) {
+            return Vertex.call(baseUrl, apiKey, model, messages, timeoutMs, maxTokens, temperature, thinking = thinking)
+        }
+        if (apiKey.startsWith("AQ.") && !baseUrl.startsWith("https://generativelanguage.googleapis.com/"))
+            return ChatResult.Err("Google 密钥只能用于 Google 端点，请确认模型厂商和地址")
         // 明文 http 只放行本机/内网（自建网关请上证书）：不然密钥、聊天内容、
         // 视觉模式的截图全部明文裸奔给链路上的任何人。这里的报错比系统的
         // CLEARTEXT communication not permitted 好懂得多。
@@ -95,7 +102,7 @@ object ChatHttp {
     }
 
     /** 设置页"测试"用：极小请求，验证 base_url / key / model 三者可用 */
-    fun test(baseUrl: String, apiKey: String, model: String): ChatResult =
+    fun test(baseUrl: String, apiKey: String, model: String, thinking: String = ""): ChatResult =
         complete(
             baseUrl = baseUrl,
             apiKey = apiKey,
@@ -105,6 +112,7 @@ object ChatHttp {
             timeoutMs = 15000,
             // 16 对思考型模型不够（思考就吃光了，content 会是空的），给到 200
             maxTokens = 200,
+            thinking = thinking,
             temperature = 0.0
         )
 

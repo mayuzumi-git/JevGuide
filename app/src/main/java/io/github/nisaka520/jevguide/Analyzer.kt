@@ -26,9 +26,10 @@ object Analyzer {
 
     fun run(ctx: Context, digest: Digest, manual: Boolean = true) {
         val cfg = Config(ctx)
-        if (!cfg.hasKey()) {
-            Toast3.toast(ctx, "还没填 Jev 接口密钥：打开「弦外之音」设置 → 接口密钥", true)
-            AppLog.add("未配置 Jev 密钥，已拒绝判读")
+        val useGemini = cfg.geminiJudge
+        if (!cfg.judgeReady()) {
+            Toast3.toast(ctx, "请在「模型密钥」配置所选判读服务，Gemini 需要 Vertex AI", true)
+            AppLog.add("未配置判读服务，已拒绝判读")
             return
         }
         if (!running.compareAndSet(false, true)) {
@@ -77,7 +78,7 @@ object Analyzer {
             return
         }
 
-        if (cfg.showAnalyzing) Toast3.toast(ctx, "Jev 分析中…")
+        if (cfg.showAnalyzing) Toast3.toast(ctx, "正在分析…")
         AppLog.add(
             "判读开始：标题=${digest.title} 关系=${contact.relation} 上下文=${cfg.contextN} 语言=${cfg.lang} " +
                 "记忆=${if (cfg.memoryEnabled) mem.turns.size else 0}条 消息长度=${target.text.length}"
@@ -85,21 +86,21 @@ object Analyzer {
 
         pool.execute(guarded(ctx) {
             val t0 = System.currentTimeMillis()
-            val body = Prompt.requestJson(state, cfg.model, cfg.lang, cfg.guideEnabled)
-            val result = JevHttp.analyze(cfg.apiKey, body)
+            val result = if (useGemini) GeminiJudge.analyze(cfg, state)
+                else JevHttp.analyze(cfg.apiKey, Prompt.requestJson(state, cfg.model, cfg.lang, cfg.guideEnabled))
             val jevCost = System.currentTimeMillis() - t0
 
             when (result) {
                 is JevResult.Err -> {
                     AppLog.add("判读失败（${jevCost}ms）：${result.message}")
-                    Toast3.toast(ctx, "Jev 失败：" + result.message, true)
+                    Toast3.toast(ctx, "判读失败：" + result.message, true)
                     running.set(false)
                 }
                 is JevResult.Ok -> {
-                    val v = Verdicts.parse(result.body, cfg.lang, cfg.emotionTop)
+                    val v = Verdicts.parse(result.body, if (useGemini) "zh" else cfg.lang, cfg.emotionTop)
                     if (v == null) {
                         AppLog.add("响应里没有可用答案（${jevCost}ms）：" + result.body.take(300))
-                        Toast3.toast(ctx, "Jev 返回了空结果，看设置里的日志", true)
+                        Toast3.toast(ctx, "判读返回了空结果，看设置里的日志", true)
                         running.set(false)
                         return@guarded
                     }
@@ -156,7 +157,7 @@ object Analyzer {
                     if (svc != null) {
                         ScoreOverlay.show(svc, cfg, overlayText, guide)
                     }
-                    AppLog.add("攻略度已上屏（Jev ${jevCost}ms）${if (draftsWanted) "，文案生成中" else "，未开文案"}")
+                    AppLog.add("攻略度已上屏（判读 ${jevCost}ms）${if (draftsWanted) "，文案生成中" else "，未开文案"}")
 
                     // ── 候选文案（可选，失败只降级不报错）──
                     val drafts = if (draftsWanted) {
@@ -169,7 +170,7 @@ object Analyzer {
                     cfg.lastVerdict = v.detail() + "\n" + lines.last() +
                         "\n（${cost}ms · ${contact.relation} · ${cfg.lang} · 文案 ${drafts.size} 条）"
                     AppLog.add(
-                        "判读完成（${cost}ms，Jev ${jevCost}ms）：攻略度=${guide ?: "—"} 文案=${drafts.size} " +
+                        "判读完成（${cost}ms，判读 ${jevCost}ms）：攻略度=${guide ?: "—"} 文案=${drafts.size} " +
                             lines.joinToString(" / ").replace("\n", " ")
                     )
 

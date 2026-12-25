@@ -261,11 +261,13 @@ class Config(ctx: Context) {
     /**
      * 套用一家厂商的预设：地址 + 聊天模型 + 视觉模型。
      *
-     * 刻意**不动密钥**：换厂商时把用户已经粘好的密钥清掉是最讨厌的行为之一
+     * 切换非 Google 厂商时保留密钥：换厂商时把用户已经粘好的密钥清掉是最讨厌的行为之一
      * （万一是同一家的第二个账号呢）。界面上会提示"记得换成这一家的密钥"。
      * 视觉端点也留空，让它跟聊天模型共用同一套（同一家通常同一把密钥）。
      */
     fun applyProvider(p: Provider) {
+        // Never carry a credential from Google to another preset or vice versa.
+        if ((providerId == "vertex") != (p.id == "vertex")) chatApiKey = ""
         providerId = p.id
         if (p.baseUrl.isNotBlank()) chatBaseUrl = p.baseUrl
         if (p.chatModel.isNotBlank()) chatModel = p.chatModel
@@ -281,6 +283,16 @@ class Config(ctx: Context) {
     }
 
     /** 密钥是否可用（与插件版同一判据：≥20 字符） */
+    var geminiJudge: Boolean
+        get() = sp.getBoolean("gemini_judge", false)
+        set(v) = sp.edit().putBoolean("gemini_judge", v).apply()
+
+    var thinking: String
+        get() = sp.getString("vertex_thinking", "").orEmpty()
+        set(v) = sp.edit().putString("vertex_thinking", v).apply()
+
+    fun judgeReady() = if (geminiJudge) Vertex.accepts(chatBaseUrl) && hasChatKey() else hasKey()
+
     fun hasKey(): Boolean = apiKey.length >= 20
 
     fun clearAll() = sp.edit().clear().apply()

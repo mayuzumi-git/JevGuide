@@ -1,6 +1,17 @@
 ﻿# 弦外之音（JevGuide）
 
-微信聊天里的**关系进展助手**：读屏 → Jev 判读 + 攻略度评分 → 聊天模型出 3 条候选回复，攻略度**常驻挂在屏幕上**。
+微信聊天里的**关系进展助手**：读屏 → Jev 或 Gemini 判读 + 攻略度评分 → 聊天模型出 3 条候选回复，攻略度**常驻挂在屏幕上**。
+
+## 此分支的 Vertex AI 配置（2.1.0-vertex）
+
+进入「模型密钥」，将「判读服务」设为 Gemini，再在「模型厂商」选择 Google Vertex AI。旧版升级后默认仍为 Jev。切换 Google 与其他厂商时请重新填写对应密钥。
+
+1. Express 密钥请留空项目 ID。标准项目密钥请填写项目 ID 和模型支持的地区，默认 global。
+2. 粘贴 Google Cloud API Key，模型 ID 按控制台填写，省略 google/。思考强度默认交给模型决定。保存聊天模型配置。
+3. 先测试聊天模型，再用示例对话测试 Gemini 判读。视觉读屏共用聊天地址和密钥，可另填支持图片的模型。
+4. Gemini 模式无需 Jev 密钥。判读、候选回复、摘要和截图识别均可使用 Vertex AI，按调用计费。判读失败不会切换到其他服务。不同模型的评分仅供参考，切换后分数可能跳变。
+
+本分支使用原生 generateContent。下方上游文档中要求填写 Jev 密钥的说明仅适用于 Jev 模式。上游下载链接不包含本分支的改动。
 
 > **介绍页**：<https://nisaka520.github.io/JevGuide/> ｜ **下载**：[最新版 APK](https://github.com/Nisaka520/JevGuide/releases/latest) ｜ **隐私政策**：[PRIVACY.md](PRIVACY.md)（[网页版](https://nisaka520.github.io/JevGuide/privacy.html)）
 >

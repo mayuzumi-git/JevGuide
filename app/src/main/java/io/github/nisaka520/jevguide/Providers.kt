@@ -56,6 +56,13 @@ object Providers {
      */
     val ALL: List<Provider> = listOf(
         Provider(
+            id = "vertex", name = "Google Vertex AI（Gemini）",
+            baseUrl = Vertex.BASE, chatModel = Vertex.MODEL, visionModel = Vertex.MODEL,
+            keyUrl = "https://console.cloud.google.com/vertex-ai/studio/api-keys",
+            keyHint = "Google Cloud 的 API Key，无需加 Bearer",
+            note = "原生 generateContent。读屏时截图会发送至 Google。"
+        ),
+        Provider(
             id = "deepseek",
             name = "DeepSeek（官方，便宜）",
             baseUrl = "https://api.deepseek.com/v1",
@@ -175,6 +182,7 @@ object Providers {
      * 只比到域名那一级：用户可能把 `/v1` 写成 `/v1/`，或者用同域名的另一个路径。
      */
     fun detectByUrl(baseUrl: String): Provider? {
+        if (Vertex.accepts(baseUrl)) return byId("vertex")
         val u = baseUrl.trim().lowercase()
         if (u.isEmpty()) return null
         return ALL.firstOrNull { p ->

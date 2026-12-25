@@ -31,7 +31,7 @@ object DraftGenerator {
         val r = ChatHttp.complete(
             cfg.chatBaseUrl, cfg.chatApiKey, cfg.chatModel,
             ReplyPrompt.buildSystem(memBlock, cfg.lang, cfg.promptExtra, cfg.styles(), n),
-            ReplyPrompt.buildUser(lines, state, n)
+            ReplyPrompt.buildUser(lines, state, n), thinking = cfg.thinking
         )
         when (r) {
             is ChatResult.Ok -> DraftGen.Ok(ReplyPrompt.parse(r.text, n))

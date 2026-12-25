@@ -28,7 +28,7 @@ object MemoryUpdater {
                 val r = ChatHttp.complete(
                     cfg.chatBaseUrl, cfg.chatApiKey, cfg.chatModel,
                     // 500 对思考型模型偏紧（思考也吃 token，摘要容易变空），给到 1000
-                    buildSystem(), buildUser(mem), timeoutMs = 40000, maxTokens = 1000, temperature = 0.3
+                    buildSystem(), buildUser(mem), timeoutMs = 40000, maxTokens = 1000, temperature = 0.3, thinking = cfg.thinking
                 )
                 when (r) {
                     is ChatResult.Ok -> {

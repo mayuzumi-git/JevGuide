@@ -291,7 +291,27 @@ class SettingsActivity : AppCompatActivity() {
 
     /** 「三方模型（调 Jev 算攻略度）」分区：Jev 密钥的保存与连通性测试 */
     private fun buildKeySection() {
-        openSection("三方模型（调 Jev 算攻略度）", Design.Section.KEY)
+        openSection("判读与攻略度", Design.Section.KEY)
+        dropdown("判读服务", listOf("Jev（单独密钥）", "Gemini（共用 Vertex AI）"),
+            if (cfg.geminiJudge) 1 else 0) {
+            cfg.geminiJudge = it == 1
+            refreshDynamic()
+        }
+        sub("选择 Gemini 后，请在下方选择 Google Vertex AI 并保存密钥。判读和评分会使用聊天模型，聊天内容与已启用的记忆会发给 Google。失败时不会转交 Jev。")
+        button("测试 Gemini 判读（使用示例对话）") {
+            if (!Vertex.accepts(cfg.chatBaseUrl) || !cfg.hasChatKey()) {
+                toast("请先在下方保存 Vertex AI 配置")
+                return@button
+            }
+            toast("测试中…")
+            background({ GeminiJudge.analyze(cfg, "普通朋友发来消息：周六下午一起打球吗？") }) { r ->
+                when (r) {
+                    is JevResult.Ok -> toast(Verdicts.parse(r.body, "zh")?.detail() ?: "解析失败", true)
+                    is JevResult.Err -> toast(r.message, true)
+                }
+            }
+        }
+        sub("以下密钥仅供 Jev 模式使用，Gemini 模式可留空。")
         sub("填自己的 TypeSafe/Jev 密钥（apikey_… 开头，约 100 字符）。没有的话：console.typesafe.ai 用 Google 或邮箱验证码登录 → API Keys → 新建，复制过来贴上。")
         val key = edit(cfg.apiKey, "apikey_…（只存在本机）", password = true)
         button("保存密钥", filled = true) {
@@ -368,7 +388,7 @@ class SettingsActivity : AppCompatActivity() {
             "3 条之间的间隔", listOf("1200ms", "2000ms", "3000ms"),
             listOf(1200, 2000, 3000).indexOf(cfg.toastGapMs).coerceAtLeast(0)
         ) { cfg.toastGapMs = listOf(1200, 2000, 3000)[it] }
-        switchRow("分析中先弹一条「Jev 分析中…」（关掉就只剩 3 条）", cfg.showAnalyzing) { cfg.showAnalyzing = it }
+        switchRow("分析中先弹一条「正在分析…」（关掉就只剩 3 条）", cfg.showAnalyzing) { cfg.showAnalyzing = it }
         switchRow("自动判读（检测到对方新消息就分析，默认关）", cfg.autoAnalyze) { cfg.autoAnalyze = it }
         dropdown(
             "自动判读防抖", listOf("600ms", "1200ms", "2000ms"),
@@ -392,8 +412,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildChatSection() {
         openSection("聊天模型（生成候选回复文案）", Design.Section.KEY)
         sub(
-            "判读由 Jev 负责；回复文案由这个通用聊天模型生成（任何 OpenAI 兼容端点都行）。\n" +
-                "地址填到 /v1 为止，例如：http://ABC.com/v1 ｜ 你自己的中转站也行。\n" +
+            "回复与记忆摘要使用聊天模型。Gemini 判读请选择 Google Vertex AI。\n" +
+                "OpenAI 兼容地址填到 /v1 为止，例如：http://ABC.com/v1 ｜ 你自己的中转站也行。\n" +
                 "它的密钥跟 Jev 的密钥是两回事，也只存在本机。"
         )
 
@@ -479,18 +499,41 @@ class SettingsActivity : AppCompatActivity() {
                 sub("上面那个入口**带作者的邀请码**：你注册后作者会拿到少量额度奖励，不影响你的价格与权益。")
             }
         }
-        val chatBase = edit(cfg.chatBaseUrl, "https://…/v1（明文 http 会被拦）")
+        val vertex = chosen.id == "vertex"
+        val current = cfg.chatBaseUrl
+        val chatBase = if (vertex) null else edit(current, "https://…/v1（明文 http 会被拦）")
+        val project = if (vertex) {
+            sub("项目 ID · Express 模式留空，标准模式填写 Google Cloud 项目 ID。")
+            edit(current.substringAfter("/projects/", "").substringBefore("/"), "留空使用 Express")
+        } else null
+        val location = if (vertex) {
+            sub("地区 · 标准模式默认 global")
+            edit(current.substringAfter("/locations/", "global"), "global")
+        } else null
+        fun selectedBase(): String? = try {
+            chatBase?.text?.toString()?.trim() ?: Vertex.base(project!!.text.toString().trim(),
+                location!!.text.toString().trim().ifBlank { "global" })
+        } catch (_: IllegalArgumentException) {
+            toast("请检查项目 ID 和地区，不能填写网址或空格")
+            null
+        }
+        if (vertex) {
+            val levels = listOf("", "MINIMAL", "LOW", "MEDIUM", "HIGH")
+            dropdown("思考强度（仅适用于支持的模型）", listOf("模型默认", "极低", "低", "中", "高"),
+                levels.indexOf(cfg.thinking).coerceAtLeast(0)) { cfg.thinking = levels[it] }
+            sub("API Key 和模型 ID · 模型只填 gemini-…，无需 google/ 前缀。")
+        }
         val chatKey = edit(cfg.chatApiKey, "sk-…（只存在本机）", password = true)
         val chatModel = edit(cfg.chatModel, "glm-5.3-flash")
         button("保存聊天模型配置") {
-            cfg.chatBaseUrl = chatBase.text.toString().trim()
+            cfg.chatBaseUrl = selectedBase() ?: return@button
             cfg.chatApiKey = chatKey.text.toString().trim()
             cfg.chatModel = chatModel.text.toString().trim()
             toast(if (cfg.hasChatKey()) "已保存：${cfg.chatModel}" else "密钥太短（一般 30 字符以上）")
             refreshDynamic()
         }
         button("测试聊天模型") {
-            val b = chatBase.text.toString().trim()
+            val b = selectedBase() ?: return@button
             val k = chatKey.text.toString().trim()
             val m = chatModel.text.toString().trim()
             if (k.length < 20) {
@@ -501,7 +544,7 @@ class SettingsActivity : AppCompatActivity() {
             cfg.chatApiKey = k
             cfg.chatModel = m
             toast("正在测试…")
-            background({ ChatHttp.test(b, k, m) }) { r ->
+            background({ ChatHttp.test(b, k, m, cfg.thinking) }) { r ->
                 when (r) {
                     is ChatResult.Ok -> {
                         AppLog.add("聊天模型测试成功：$m")
@@ -522,11 +565,11 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildMemorySection() {
         openSection("攻略度与记忆", Design.Section.MEMORY)
         sub(
-            "攻略度：让 Jev 就「当前关系进展」给一个 0~100% 的评分（11 档 ×10），结果里会显示与上次的差值。\n" +
+            "攻略度：让判读模型就「当前关系进展」给一个 0~100% 的评分，结果里会显示与上次的差值。\n" +
                 "记忆：每个联系人一份，只存在本机 filesDir/memory/ 下；攒够若干条新对话后自动刷新摘要与关键事实。\n" +
-                "记忆会作为「背景」一起交给 Jev 和聊天模型 —— 关掉它，每次分析都等于第一次聊。"
+                "记忆会作为「背景」交给所选判读与聊天模型 —— 关掉它，每次分析都等于第一次聊。"
         )
-        switchRow("问 Jev 要「攻略度」评分", cfg.guideEnabled) { cfg.guideEnabled = it }
+        switchRow("启用「攻略度」评分", cfg.guideEnabled) { cfg.guideEnabled = it }
         switchRow("启用本地记忆", cfg.memoryEnabled) { cfg.memoryEnabled = it }
         dropdown(
             "摘要刷新频率", listOf("关", "5 条", "8 条", "15 条", "30 条"),
@@ -741,7 +784,7 @@ class SettingsActivity : AppCompatActivity() {
             "弦外之音 " + BuildConfig.VERSION_NAME + "\n" +
                 "做什么：在微信里点一下浮条，读当前聊天 → 算出攻略度 → 生成 3 条候选回复。\n" +
                 "隐私：密钥、联系人表、记忆、日志全部只存在本机；没有云端、没有统计、没有任何埋点。\n" +
-                "联网只有两处：① 把当前聊天内容发给 Jev 算攻略度；② 发给**你自己配的**聊天模型生成文案。\n" +
+                "判读会将聊天及已启用的记忆发给所选服务。视觉读屏会将截图发送给识图模型。\n" +
                 "免责：只读屏幕上已经显示的内容，不代替你说话、不自动发送；聊天记录的去向取决于你配的端点，" +
                 "请自行确认对方的隐私政策。请勿用于骚扰、跟踪或任何违法用途。"
         )
@@ -833,7 +876,7 @@ class SettingsActivity : AppCompatActivity() {
         sub(
             "隐私：密钥、联系人表、日志只在本机 SharedPreferences 里；每个联系人的记忆在 filesDir/memory/ 下，" +
                 "都是本机文件，卸载即消失。没有云端、没有统计、没有第三方 SDK。\n" +
-                "唯一的外部请求：Jev（判读/攻略度）和你自己配的聊天模型（生成文案）—— 都只发当前会话相关内容。"
+                "判读使用 Jev 或 Gemini，文案和摘要使用聊天模型，截图发送至识图模型。"
         )
     }
 
@@ -897,6 +940,7 @@ class SettingsActivity : AppCompatActivity() {
         val on = WatchService.instance != null
         statusText?.text = buildString {
             append("无障碍服务：").append(if (on) "已开启 ✓" else "未开启 ✗（上面那个按钮去开）").append('\n')
+            append("判读服务：").append(if (cfg.geminiJudge) "Gemini" else "Jev").append('\n')
             append("Jev 密钥：").append(if (cfg.hasKey()) "已配置（${cfg.apiKey.length} 字符）" else "未配置").append('\n')
             append("聊天模型：").append(
                 if (cfg.hasChatKey()) "${cfg.chatModel}（${cfg.chatBaseUrl}）"

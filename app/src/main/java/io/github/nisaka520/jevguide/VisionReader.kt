@@ -111,7 +111,7 @@ object VisionReader {
                         done(null, "截图处理失败：${t.javaClass.simpleName} ${t.message ?: ""}")
                         return
                     }
-                    askModel(base, key, model, b64, done)
+                    askModel(base, key, model, b64, cfg.thinking, done)
                 }
 
                 override fun onFailure(errorCode: Int) {
@@ -138,7 +138,7 @@ object VisionReader {
         return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
     }
 
-    private fun askModel(base: String, key: String, model: String, b64: String, done: (Digest?, String?) -> Unit) {
+    private fun askModel(base: String, key: String, model: String, b64: String, thinking: String, done: (Digest?, String?) -> Unit) {
         val messages = listOf(
             linkedMapOf<String, Any?>(
                 "role" to "user",
@@ -151,7 +151,7 @@ object VisionReader {
                 )
             )
         )
-        val r = ChatHttp.completeMessages(base, key, model, messages, TIMEOUT_MS, 1200, 0.0)
+        val r = ChatHttp.completeMessages(base, key, model, messages, TIMEOUT_MS, 1200, 0.0, thinking)
         when (r) {
             is ChatResult.Err -> done(null, "视觉读屏失败：" + r.message)
             is ChatResult.Ok -> {
